@@ -1,0 +1,37 @@
+name: Extract portfolio zip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip into site root
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/portfolio-extract
+          mkdir -p /tmp/portfolio-extract
+          unzip -q -o talhah-portfolio-site.zip -d /tmp/portfolio-extract
+          echo "Extracted files:"
+          find /tmp/portfolio-extract -maxdepth 4 -type f | sort
+          index_path="$(find /tmp/portfolio-extract -name index.html -type f -printf '%d %p\n' | sort -n | head -n 1 | cut -d' ' -f2-)"
+          test -n "$index_path"
+          src_dir="$(dirname "$index_path")"
+          echo "Publishing from: $src_dir"
+          rm -rf "$src_dir/.github" "$src_dir/.git" /tmp/portfolio-extract/__MACOSX
+          cp -a "$src_dir"/. ./
+          rm -f talhah-portfolio-site.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Publish portfolio site from zip"
+          git push
